@@ -1,0 +1,1304 @@
+<!DOCTYPE html>
+<html lang="ru" data-ui-theme="dark" data-accent="green">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111213">
+<title>XPadFourge — интерактивный макет</title>
+<style>
+  /* ================= ТЕМЫ UI И АКЦЕНТЫ ================= */
+  :root {
+    --accent: #19b319;
+    --accent-strong: #107C10;
+    --accent-soft: rgba(25, 179, 25, 0.14);
+    --accent-glow: rgba(25, 179, 25, 0.35);
+  }
+
+  html[data-accent="green"]  { --accent:#19b319; --accent-strong:#107C10; --accent-soft:rgba(25,179,25,.14); --accent-glow:rgba(25,179,25,.35); }
+  html[data-accent="blue"]   { --accent:#39a7ff; --accent-strong:#0078D4; --accent-soft:rgba(57,167,255,.15); --accent-glow:rgba(57,167,255,.35); }
+  html[data-accent="red"]    { --accent:#ff5a5f; --accent-strong:#d13438; --accent-soft:rgba(255,90,95,.15); --accent-glow:rgba(255,90,95,.35); }
+  html[data-accent="violet"] { --accent:#b565ff; --accent-strong:#7B2CBF; --accent-soft:rgba(181,101,255,.15); --accent-glow:rgba(181,101,255,.35); }
+  html[data-accent="amber"]  { --accent:#f59e0b; --accent-strong:#d97706; --accent-soft:rgba(245,158,11,.15); --accent-glow:rgba(245,158,11,.35); }
+
+  /* Тёмная тема (по умолчанию) */
+  html[data-ui-theme="dark"] {
+    --bg: #111213;
+    --bg-grad: radial-gradient(circle at 50% 30%, #1d1f22 0%, #111213 72%);
+    --surface: #1b1c1f;
+    --surface-2: #25272c;
+    --surface-hover: #2d3036;
+    --border: #34373e;
+    --text: #f3f4f6;
+    --muted: #9ba1a8;
+    --header-bg: rgba(17, 18, 19, 0.86);
+    --shadow: 0 18px 32px rgba(0,0,0,.55);
+  }
+
+  /* Светлая тема */
+  html[data-ui-theme="light"] {
+    --bg: #eef1f5;
+    --bg-grad: radial-gradient(circle at 50% 25%, #ffffff 0%, #e6ebf1 75%);
+    --surface: #ffffff;
+    --surface-2: #f1f4f8;
+    --surface-hover: #e6ebf2;
+    --border: #d2d9e2;
+    --text: #14171c;
+    --muted: #5c6572;
+    --header-bg: rgba(255, 255, 255, 0.88);
+    --shadow: 0 14px 28px rgba(20, 30, 45, 0.14);
+  }
+
+  /* Цвета рендера геймпада (динамические) */
+  :root {
+    --pad-hi:#3b3e42; --pad-mid:#24262a; --pad-low:#121315; --pad-edge:#0a0b0c;
+    --grip-hi:#2e3135; --grip-low:#16181a; --well:#080909; --stick-rim:#26292d;
+    --stick-cap-hi:#474b50; --stick-cap-mid:#202226; --stick-cap-low:#0c0d0f;
+    --dpad-hi:#2b2e32; --dpad-low:#0f1012; --bumper-hi:#3d4045; --bumper-low:#191b1e;
+    --btn-face:#121315; --btn-stroke:#383b40; --led-color:#19e619; --led-opacity:1;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
+    font-family: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif; }
+
+  button, input, select { font: inherit; color: inherit; }
+
+  .app {
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-grad);
+    transition: background .25s ease, color .2s ease;
+  }
+
+  /* ================= ВЕРХНЯЯ ПАНЕЛЬ ================= */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+    background: var(--header-bg);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(12px);
+    z-index: 20;
+  }
+  .brand-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand {
+    font-size: 15px; font-weight: 700; letter-spacing: .2px; white-space: nowrap;
+  }
+  .brand span { color: var(--accent); }
+  .top-actions { display: flex; gap: 8px; align-items: center; }
+
+  .icon-btn {
+    width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--surface); display: grid; place-items: center; cursor: pointer;
+    transition: background .15s, border-color .15s, transform .1s;
+  }
+  .icon-btn:active { transform: scale(.94); }
+  .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .ctrl-tabs {
+    display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
+    padding: 8px 14px; border-bottom: 1px solid var(--border);
+    background: var(--header-bg);
+  }
+  .ctrl-tabs::-webkit-scrollbar { display: none; }
+  .ctrl-tab {
+    flex: 0 0 auto; display: flex; align-items: center; gap: 8px;
+    padding: 8px 12px; border-radius: 10px;
+    background: var(--surface); border: 1px solid var(--border);
+    font-size: 12.5px; cursor: pointer; transition: all .15s;
+  }
+  .ctrl-tab.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    box-shadow: 0 0 0 1px var(--accent-strong) inset;
+  }
+  .tab-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--dot,#19b319);
+    box-shadow: 0 0 8px var(--dot,#19b319); flex: 0 0 auto; }
+  .tab-meta { color: var(--muted); font-size: 11px; }
+
+  /* ================= ОСНОВНАЯ ОБЛАСТЬ ================= */
+  .main {
+    flex: 1; overflow-y: auto; overflow-x: hidden;
+    padding: 12px 14px calc(84px + env(safe-area-inset-bottom));
+    -webkit-overflow-scrolling: touch;
+  }
+  html[data-layout="desktop"] .main {
+    padding-bottom: 24px;
+    display: flex; flex-direction: column; align-items: center;
+  }
+
+  .view { display: none; width: 100%; max-width: 1080px; margin: 0 auto; animation: fade .18s ease; }
+  .view.active { display: block; }
+  @keyframes fade { from { opacity: .4; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+  /* ================= HERO (главный экран) ================= */
+  .hero { display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .pad-stage {
+    width: min(92vw, 460px);
+    aspect-ratio: 600 / 410;
+    max-height: 38dvh;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+  }
+  .pad-stage svg {
+    width: 100%; height: 100%; overflow: visible;
+    filter: drop-shadow(0 18px 22px rgba(0,0,0,.55));
+  }
+  html[data-ui-theme="light"] .pad-stage svg {
+    filter: drop-shadow(0 16px 20px rgba(20,30,45,.25));
+  }
+  /* SVG-заглушка скрыта: главный экран показывает PNG-рендер из Blender */
+  .pad-stage svg { display: none; }
+  .pad-render {
+    width: 100%; height: 100%; object-fit: contain; position: relative; z-index: 1;
+    filter: drop-shadow(0 18px 22px rgba(0,0,0,.55));
+  }
+  html[data-ui-theme="light"] .pad-render {
+    filter: drop-shadow(0 16px 20px rgba(20,30,45,.25));
+  }
+  .pad-led {
+    position: absolute; left: 50%; top: 27.5%; width: 13%; aspect-ratio: 1;
+    transform: translate(-50%, -50%); border-radius: 50%; z-index: 2;
+    pointer-events: none; mix-blend-mode: screen; filter: blur(3px);
+    background: radial-gradient(circle, var(--led-color) 0%, transparent 68%);
+    opacity: calc(var(--led-opacity) * .38);
+  }
+
+  .pad-title { font-size: clamp(18px, 4.5vw, 25px); font-weight: 800; letter-spacing: -.2px; margin-top: 2px; }
+  .badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 9px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border-radius: 999px; font-size: 11.5px;
+    background: var(--surface); border: 1px solid var(--border); color: var(--text);
+  }
+  .badge.led-on {
+    border-color: var(--accent); background: var(--accent-soft); color: var(--accent);
+  }
+  .led-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--led-color);
+    box-shadow: 0 0 7px var(--led-color); }
+
+  .primary-actions {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+    margin-top: 14px; width: 100%;
+  }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 44px; padding: 10px 18px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--surface);
+    font-size: 13.5px; font-weight: 600; cursor: pointer;
+    transition: transform .1s, border-color .15s, background .15s, box-shadow .15s;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn:hover { border-color: var(--accent); }
+  .btn-primary {
+    flex: 1 1 200px; max-width: 320px;
+    background: linear-gradient(180deg, var(--surface-2), var(--surface));
+    border-color: var(--border);
+  }
+  .btn-primary:hover { box-shadow: 0 0 0 1px var(--accent) inset; }
+  .btn-accent {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .btn-accent:hover { box-shadow: 0 0 14px var(--accent-glow); }
+
+  /* ================= ПЛИТКИ ================= */
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    width: 100%;
+    margin-top: 16px;
+  }
+  @media (min-width: 560px) { .tiles { grid-template-columns: repeat(3, 1fr); } }
+  @media (min-width: 900px) { .tiles { grid-template-columns: repeat(6, 1fr); } }
+
+  .tile {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px 10px;
+    display: flex; flex-direction: column; align-items: center; gap: 7px;
+    text-align: center; cursor: pointer; transition: all .15s;
+    min-height: 108px; justify-content: center;
+  }
+  .tile:active { transform: scale(.97); }
+  .tile:hover { background: var(--surface-hover); border-color: var(--accent); }
+  .tile svg { width: 28px; height: 28px; color: var(--accent); }
+  .tile-name { font-size: 13px; font-weight: 700; }
+  .tile-desc { font-size: 11px; color: var(--muted); line-height: 1.3; }
+
+  /* ================= НИЖНЯЯ НАВИГАЦИЯ (мобилка) ================= */
+  .bottom-nav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    background: var(--header-bg);
+    border-top: 1px solid var(--border);
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    backdrop-filter: blur(14px);
+  }
+  .nav-item {
+    border: 0; background: transparent; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 6px 4px; border-radius: 10px; color: var(--muted); font-size: 11px;
+    min-height: 50px; justify-content: center;
+  }
+  .nav-item svg { width: 22px; height: 22px; }
+  .nav-item.active { color: var(--accent); background: var(--accent-soft); }
+  @media (min-width: 900px) {
+    html[data-layout="desktop"] .bottom-nav { display: none; }
+    html[data-layout="desktop"] .main { padding-bottom: 24px; }
+  }
+
+  /* ================= ЭКРАНЫ НАСТРОЕК / ПОДЭКРАНЫ ================= */
+  .section-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px; margin-top: 12px;
+  }
+  .section-title { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+  .section-sub { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.4; }
+
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .row:last-child { border-bottom: 0; }
+  .row-label { font-size: 13px; font-weight: 600; }
+  .row-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+  .segmented {
+    display: inline-flex; background: var(--surface-2); padding: 3px; border-radius: 10px;
+    border: 1px solid var(--border); gap: 2px;
+  }
+  .segmented button {
+    border: 0; background: transparent; padding: 7px 10px; border-radius: 8px;
+    font-size: 12px; color: var(--muted); cursor: pointer;
+  }
+  .segmented button.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.15); font-weight: 600; }
+
+  .swatches { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+  .swatch {
+    width: 34px; height: 34px; border-radius: 50%; border: 2px solid transparent;
+    cursor: pointer; position: relative; transition: transform .1s;
+  }
+  .swatch:active { transform: scale(.92); }
+  .swatch.active { border-color: var(--text); box-shadow: 0 0 0 2px var(--surface) inset; }
+  .swatch input[type="color"] {
+    position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer;
+  }
+  .custom-color {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: conic-gradient(#ff5a5f, #f59e0b, #19b319, #39a7ff, #b565ff, #ff5a5f);
+    border: 2px solid var(--border); position: relative; cursor: pointer;
+  }
+  .custom-color input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+  .back-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .back-btn {
+    width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--surface); display: grid; place-items: center; cursor: pointer;
+  }
+  .view-title { font-size: 18px; font-weight: 800; }
+
+  /* Слайдеры */
+  .slider-row { margin: 12px 0; }
+  .slider-head { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 6px; }
+  input[type="range"] {
+    width: 100%; accent-color: var(--accent); height: 30px;
+  }
+
+  /* Калибровка */
+  .calib-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+  .calib-box {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+    padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  }
+  .stick-viz {
+    width: 110px; height: 110px; border-radius: 50%; position: relative;
+    background: radial-gradient(circle, var(--surface) 0%, var(--surface-2) 70%);
+    border: 2px solid var(--border);
+  }
+  .stick-viz::before {
+    content: ""; position: absolute; inset: 14px; border: 1.5px dashed var(--border); border-radius: 50%;
+  }
+  .stick-dot {
+    width: 26px; height: 26px; border-radius: 50%; background: var(--accent);
+    box-shadow: 0 0 12px var(--accent-glow);
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    transition: transform .05s linear;
+  }
+  .zone-visual {
+    width: 120px; height: 120px; border-radius: 50%; margin: 8px auto;
+    border: 2px solid var(--border); position: relative; background: var(--surface-2);
+    display: grid; place-items: center;
+  }
+  .zone-ring {
+    border-radius: 50%; background: var(--accent-soft); border: 2px solid var(--accent);
+    width: var(--dz, 20%); height: var(--dz, 20%); transition: width .15s, height .15s;
+  }
+
+  /* Модальные bottom sheets */
+  .sheet-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 50;
+    display: none; align-items: flex-end; justify-content: center;
+    padding: 0;
+  }
+  .sheet-backdrop.open { display: flex; }
+  .sheet {
+    width: 100%; max-width: 520px; background: var(--surface);
+    border-top-left-radius: 18px; border-top-right-radius: 18px;
+    border: 1px solid var(--border); padding: 16px 16px calc(18px + env(safe-area-inset-bottom));
+    box-shadow: 0 -12px 32px rgba(0,0,0,.4);
+    animation: sheetUp .2s ease;
+  }
+  @keyframes sheetUp { from { transform: translateY(28px); opacity: .6; } to { transform: none; opacity: 1; } }
+  .sheet-handle { width: 38px; height: 4px; border-radius: 99px; background: var(--border); margin: 0 auto 12px; }
+  .progress {
+    height: 10px; border-radius: 99px; background: var(--surface-2); overflow: hidden; margin: 10px 0;
+  }
+  .progress > div { height: 100%; width: 0%; background: var(--accent); transition: width .18s ease; }
+
+  .hint-list { font-size: 12px; color: var(--muted); line-height: 1.5; padding-left: 18px; }
+  .license-box { max-height: 180px; overflow: auto; font-size: 11.5px; color: var(--muted);
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-top: 8px; }
+
+  /* Десктопная сетка настроек */
+  @media (min-width: 760px) {
+    .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+    .settings-grid .section-card { margin-top: 0; }
+  }
+  .battery-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ========== ВЕРХНЯЯ ПАНЕЛЬ ========== -->
+  <header class="topbar">
+    <div class="brand-wrap">
+      <div class="brand">X<span>Pad</span>Fourge</div>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="themeQuickBtn" title="Тема" aria-label="Переключить тему">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+        </svg>
+      </button>
+      <button class="icon-btn" id="openSettingsBtn" title="Настройки" aria-label="Настройки">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ========== ВКЛАДКИ КОНТРОЛЛЕРОВ ========== -->
+  <div class="ctrl-tabs" id="ctrlTabs">
+    <button class="ctrl-tab active" data-ctrl="black">
+      <span class="tab-dot" style="--dot:#19b319"></span>
+      <span>Carbon Black</span>
+      <span class="tab-meta">78% · BT</span>
+    </button>
+    <button class="ctrl-tab" data-ctrl="white">
+      <span class="tab-dot" style="--dot:#e8eaed"></span>
+      <span>Robot White</span>
+      <span class="tab-meta">USB</span>
+    </button>
+    <button class="ctrl-tab" data-ctrl="green">
+      <span class="tab-dot" style="--dot:#2dc82d"></span>
+      <span>Velocity Green</span>
+      <span class="tab-meta">92% · Донгл</span>
+    </button>
+  </div>
+
+  <!-- ========== ОСНОВНАЯ ОБЛАСТЬ ========== -->
+  <main class="main">
+
+    <!-- ЭКРАН 1: ГЛАВНАЯ -->
+    <section class="view active" id="view-home">
+      <div class="hero">
+        <div class="pad-stage">
+          <!-- PNG-рендер из Blender (scripts/render_pads.py); SVG ниже — fallback. -->
+          <img class="pad-render" id="padRender"
+               src="assets/pads/series-x/carbon-black/pad@2x.png"
+               alt="Рендер геймпада" width="1120" height="700">
+          <div class="pad-led" id="padLed" aria-hidden="true"></div>
+          <svg viewBox="0 0 600 410" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="bodyGrad" x1="0.5" y1="0" x2="0.5" y2="1">
+                <stop offset="0%" stop-color="var(--pad-hi)"/>
+                <stop offset="38%" stop-color="var(--pad-mid)"/>
+                <stop offset="100%" stop-color="var(--pad-low)"/>
+              </linearGradient>
+              <linearGradient id="topSheen" x1="0.5" y1="0" x2="0.5" y2="1">
+                <stop offset="0%" stop-color="#fff" stop-opacity=".24"/>
+                <stop offset="50%" stop-color="#fff" stop-opacity=".04"/>
+                <stop offset="100%" stop-color="#fff" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="bumperGrad" x1="0.5" y1="0" x2="0.5" y2="1">
+                <stop offset="0%" stop-color="var(--bumper-hi)"/>
+                <stop offset="100%" stop-color="var(--bumper-low)"/>
+              </linearGradient>
+              <radialGradient id="stickTop" cx="46%" cy="32%" r="68%">
+                <stop offset="0%" stop-color="var(--stick-cap-hi)"/>
+                <stop offset="55%" stop-color="var(--stick-cap-mid)"/>
+                <stop offset="100%" stop-color="var(--stick-cap-low)"/>
+              </radialGradient>
+              <radialGradient id="wellGrad" cx="50%" cy="45%" r="55%">
+                <stop offset="0%" stop-color="#000" stop-opacity=".95"/>
+                <stop offset="72%" stop-color="var(--well)"/>
+                <stop offset="100%" stop-color="var(--pad-low)"/>
+              </radialGradient>
+              <linearGradient id="dpadGrad" x1="0.5" y1="0" x2="0.5" y2="1">
+                <stop offset="0%" stop-color="var(--dpad-hi)"/>
+                <stop offset="100%" stop-color="var(--dpad-low)"/>
+              </linearGradient>
+              <filter id="guideGlow" x="-120%" y="-120%" width="340%" height="340%">
+                <feGaussianBlur stdDeviation="7.5" result="blur"/>
+                <feColorMatrix in="blur" type="matrix" values="0 0 0 0 0.1  0 0 0 0 0.9  0 0 0 0 0.1  0 0 0 0.85 0"/>
+                <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+              <filter id="innerDark" x="-20%" y="-20%" width="140%" height="140%">
+                <feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#000" flood-opacity=".85"/>
+              </filter>
+              <filter id="dropShadow" x="-15%" y="-15%" width="130%" height="145%">
+                <feDropShadow dx="0" dy="16" stdDeviation="14" flood-color="#000" flood-opacity=".62"/>
+              </filter>
+              <clipPath id="bodyClip">
+                <path d="M 300 96 C 356 96 412 104 452 128 C 492 152 520 188 528 236 C 536 286 526 338 494 364 C 470 384 434 386 412 362 C 392 340 374 298 342 276 C 328 266 314 262 300 262 C 286 262 272 266 258 276 C 226 298 208 340 188 362 C 166 386 130 384 106 364 C 74 338 64 286 72 236 C 80 188 108 152 148 128 C 188 104 244 96 300 96 Z"/>
+              </clipPath>
+            </defs>
+            <path d="M 108 116 C 84 96 68 84 62 96 C 56 110 72 132 104 140 Z" fill="#0c0d0e" stroke="#1b1d20" stroke-width="1.5"/>
+            <path d="M 492 116 C 516 96 532 84 538 96 C 544 110 528 132 496 140 Z" fill="#0c0d0e" stroke="#1b1d20" stroke-width="1.5"/>
+            <path d="M 146 128 C 188 100 244 92 294 94 L 294 114 C 240 114 190 122 152 144 Z" fill="url(#bumperGrad)" stroke="#0b0c0d" stroke-width="1.4"/>
+            <path d="M 454 128 C 412 100 356 92 306 94 L 306 114 C 360 114 410 122 448 144 Z" fill="url(#bumperGrad)" stroke="#0b0c0d" stroke-width="1.4"/>
+            <path d="M 300 96 C 356 96 412 104 452 128 C 492 152 520 188 528 236 C 536 286 526 338 494 364 C 470 384 434 386 412 362 C 392 340 374 298 342 276 C 328 266 314 262 300 262 C 286 262 272 266 258 276 C 226 298 208 340 188 362 C 166 386 130 384 106 364 C 74 338 64 286 72 236 C 80 188 108 152 148 128 C 188 104 244 96 300 96 Z" fill="url(#bodyGrad)" stroke="var(--pad-edge)" stroke-width="1.6" filter="url(#dropShadow)"/>
+            <g clip-path="url(#bodyClip)">
+              <path d="M 300 96 C 356 96 412 104 452 128 C 486 148 512 178 524 216 C 480 152 396 122 300 122 C 204 122 120 152 76 216 C 88 178 114 148 148 128 C 188 104 244 96 300 96 Z" fill="url(#topSheen)"/>
+            </g>
+            <!-- D-Pad -->
+            <g transform="translate(248,226)">
+              <circle r="40" fill="url(#wellGrad)" stroke="#1a1c1e" stroke-width="1.5"/>
+              <circle r="33" fill="#0a0b0c"/>
+              <path d="M -10 -27 L 10 -27 L 10 -10 L 27 -10 L 27 10 L 10 10 L 10 27 L -10 27 L -10 10 L -27 10 L -27 -10 L -10 -10 Z" fill="url(#dpadGrad)" stroke="#080808" stroke-width="1.2" filter="url(#innerDark)"/>
+            </g>
+            <!-- Левый стик -->
+            <g transform="translate(176,168)">
+              <circle r="46" fill="url(#wellGrad)" stroke="#191b1d" stroke-width="1.6"/>
+              <circle r="34" fill="var(--stick-rim)" stroke="#0b0c0d" stroke-width="1.5"/>
+              <circle r="26" fill="url(#stickTop)" stroke="#15171a" stroke-width="1.2"/>
+              <circle r="17" fill="#0b0c0d" opacity=".72"/>
+              <ellipse cx="-7" cy="-12" rx="11" ry="5.5" fill="#fff" opacity=".2"/>
+            </g>
+            <!-- Правый стик -->
+            <g transform="translate(352,226)">
+              <circle r="46" fill="url(#wellGrad)" stroke="#191b1d" stroke-width="1.6"/>
+              <circle r="34" fill="var(--stick-rim)" stroke="#0b0c0d" stroke-width="1.5"/>
+              <circle r="26" fill="url(#stickTop)" stroke="#15171a" stroke-width="1.2"/>
+              <circle r="17" fill="#0b0c0d" opacity=".72"/>
+              <ellipse cx="-7" cy="-12" rx="11" ry="5.5" fill="#fff" opacity=".2"/>
+            </g>
+            <!-- ABXY -->
+            <g transform="translate(424,168)">
+              <g transform="translate(0,-26)"><circle r="14" fill="#0b0c0d" stroke="#25282c" stroke-width="1.2"/><circle r="12" fill="var(--btn-face)" stroke="var(--btn-stroke)" stroke-width=".8"/><text y="4.5" text-anchor="middle" fill="#f5c542" font-size="13" font-weight="800">Y</text></g>
+              <g transform="translate(0,26)"><circle r="14" fill="#0b0c0d" stroke="#25282c" stroke-width="1.2"/><circle r="12" fill="var(--btn-face)" stroke="var(--btn-stroke)" stroke-width=".8"/><text y="4.5" text-anchor="middle" fill="#2ecc40" font-size="13" font-weight="800">A</text></g>
+              <g transform="translate(-26,0)"><circle r="14" fill="#0b0c0d" stroke="#25282c" stroke-width="1.2"/><circle r="12" fill="var(--btn-face)" stroke="var(--btn-stroke)" stroke-width=".8"/><text y="4.5" text-anchor="middle" fill="#2b9df4" font-size="13" font-weight="800">X</text></g>
+              <g transform="translate(26,0)"><circle r="14" fill="#0b0c0d" stroke="#25282c" stroke-width="1.2"/><circle r="12" fill="var(--btn-face)" stroke="var(--btn-stroke)" stroke-width=".8"/><text y="4.5" text-anchor="middle" fill="#f04a4a" font-size="13" font-weight="800">B</text></g>
+            </g>
+            <!-- View/Menu -->
+            <g transform="translate(266,140)"><circle r="9.5" fill="#0a0b0c" stroke="#26282c" stroke-width="1"/><circle r="7.5" fill="var(--btn-face)"/><rect x="-3.2" y="-3" width="2.6" height="2.4" fill="#b8bcc2"/><rect x=".8" y=".6" width="2.6" height="2.4" fill="#b8bcc2"/></g>
+            <g transform="translate(334,140)"><circle r="9.5" fill="#0a0b0c" stroke="#26282c" stroke-width="1"/><circle r="7.5" fill="var(--btn-face)"/><path d="M -3.5 -3 H 3.5 M -3.5 0 H 3.5 M -3.5 3 H 3.5" stroke="#b8bcc2" stroke-width="1.4" stroke-linecap="round"/></g>
+            <!-- Share -->
+            <g transform="translate(300,162)"><rect x="-10" y="-6" width="20" height="12" rx="4" fill="#0a0b0c" stroke="#26282c" stroke-width="1"/><rect x="-8" y="-4" width="16" height="8" rx="2.5" fill="var(--btn-face)"/><rect x="-4.5" y="-1.5" width="9" height="3" rx="1" fill="#9fa4aa"/></g>
+            <!-- Guide -->
+            <g transform="translate(300,122)">
+              <circle r="20" fill="#090a0b" stroke="#25282c" stroke-width="1.5"/>
+              <circle r="16" fill="var(--led-color)" opacity="calc(var(--led-opacity) * .35)" filter="url(#guideGlow)"/>
+              <circle r="14.5" fill="#0d0f10" stroke="#2c2f33" stroke-width="1"/>
+              <g filter="url(#guideGlow)">
+                <circle r="12.5" fill="#f5f5f5" opacity=".96"/>
+                <path d="M -8.5 -8.5 C -4 -4.5 -2 -2 0 0 C 2 -2 4 -4.5 8.5 -8.5 C 6.5 -11 3.2 -12.5 0 -12.5 C -3.2 -12.5 -6.5 -11 -8.5 -8.5 Z" fill="#141414"/>
+                <path d="M -8.5 8.5 C -4 4.5 -2 2 0 0 C 2 2 4 4.5 8.5 8.5 C 6.5 11 3.2 12.5 0 12.5 C -3.2 12.5 -6.5 11 -8.5 8.5 Z" fill="#141414"/>
+              </g>
+            </g>
+          </svg>
+        </div>
+
+        <div class="pad-title" id="padTitle">Беспроводной геймпад Xbox</div>
+
+        <div class="badges">
+          <span class="badge" id="colorBadge">Carbon Black</span>
+          <span class="badge" id="connBadge">📶 Bluetooth</span>
+          <span class="badge" id="drvBadge">Драйвер: xpadneo</span>
+          <span class="badge led-on" id="ledBadge">
+            <span class="led-dot"></span>
+            <span id="ledText">Guide: 70 % · статичная</span>
+          </span>
+        </div>
+
+        <div class="primary-actions">
+          <button class="btn btn-primary" onclick="openView('deadzones')">Настроить</button>
+          <button class="btn btn-accent" id="installDriverBtn">⚙ Установить xone</button>
+          <button class="icon-btn" title="Подсветка Guide" id="ledToggleBtn" style="width:44px;height:44px;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 18h6M10 22h4"/>
+              <path d="M12 2a7 7 0 0 0-4 12.7c.6.6 1 1.5 1 2.3h6c0-.8.4-1.7 1-2.3A7 7 0 0 0 12 2z"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="tiles">
+          <button class="tile" onclick="openView('calibration')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>
+            <span class="tile-name">Калибровка</span><span class="tile-desc">Стики и триггеры</span>
+          </button>
+          <button class="tile" onclick="openView('deadzones')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5" stroke-dasharray="3 3"/></svg>
+            <span class="tile-name">Мёртвые зоны</span><span class="tile-desc">Круг / крест / квадрат</span>
+          </button>
+          <button class="tile" onclick="openView('firmware')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M8 11l4 4 4-4"/><path d="M4 19h16"/></svg>
+            <span class="tile-name">Прошивка</span><span class="tile-desc">Обновление по USB</span>
+          </button>
+          <button class="tile" onclick="openView('buttons')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h2M8 9v2M15 11h.01M17 11h.01"/></svg>
+            <span class="tile-name">Кнопки</span><span class="tile-desc">Переназначение</span>
+          </button>
+          <button class="tile" onclick="openView('led')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.6 1 1.5 1 2.3h6c0-.8.4-1.7 1-2.3A7 7 0 0 0 12 2z"/></svg>
+            <span class="tile-name">Подсветка</span><span class="tile-desc">Guide · яркость · режим</span>
+          </button>
+          <button class="tile" onclick="openView('test')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h4l2-4 4 8 2-4h4"/></svg>
+            <span class="tile-name">Тест</span><span class="tile-desc">Живой ввод</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ЭКРАН 2: НАСТРОЙКИ -->
+    <section class="view" id="view-settings">
+      <div class="back-row">
+        <button class="back-btn" onclick="openView('home')" aria-label="Назад">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div class="view-title">Настройки</div>
+      </div>
+
+      <div class="settings-grid">
+        <div class="section-card">
+          <div class="section-title">Оформление</div>
+          <div class="section-sub">Тема интерфейса и акцентный цвет</div>
+
+          <div class="row">
+            <div><div class="row-label">Тема</div><div class="row-sub">Светлая / тёмная / системная</div></div>
+            <div class="segmented" id="themeSeg">
+              <button data-theme="dark" class="active">Тёмная</button>
+              <button data-theme="light">Светлая</button>
+              <button data-theme="system">Авто</button>
+            </div>
+          </div>
+
+          <div class="row" style="display:block;">
+            <div class="row-label">Акцентный цвет</div>
+            <div class="row-sub">Пресеты и своя палитра</div>
+            <div class="swatches" id="accentSwatches">
+              <button class="swatch active" data-accent="green" style="background:#19b319" title="Xbox Green"></button>
+              <button class="swatch" data-accent="blue" style="background:#39a7ff" title="Shock Blue"></button>
+              <button class="swatch" data-accent="red" style="background:#ff5a5f" title="Pulse Red"></button>
+              <button class="swatch" data-accent="violet" style="background:#b565ff" title="Violet"></button>
+              <button class="swatch" data-accent="amber" style="background:#f59e0b" title="Amber"></button>
+              <label class="custom-color" title="Свой цвет">
+                <input type="color" id="customAccentInput" value="#19b319">
+              </label>
+              <span class="battery-inline" id="accentHexLabel" style="margin-left:4px;">#19b319</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title">Драйвер xone</div>
+          <div class="section-sub">Авторская сборка с информацией о заряде геймпада. Устанавливается одной кнопкой через polkit.</div>
+          <div class="row">
+            <div><div class="row-label">Статус</div><div class="row-sub" id="driverStatusText">Не проверялся</div></div>
+            <button class="btn btn-accent" id="settingsInstallDriverBtn">Установить</button>
+          </div>
+          <div class="row">
+            <div><div class="row-label">Заряд от драйвера</div><div class="row-sub">Уровни (Low/Normal/High/Full) или проценты — как отдаёт ваш xone</div></div>
+            <span class="badge" id="driverBatteryMode">Авто</span>
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title">Геймпад и цвет корпуса</div>
+          <div class="section-sub">Если цвет не определился автоматически — выберите вручную (сохраняется для устройства)</div>
+          <div class="swatches" id="controllerColorSwatches" style="margin-top:10px;">
+            <button class="swatch active" data-ctrl-color="black" style="background:#25272b" title="Carbon Black"></button>
+            <button class="swatch" data-ctrl-color="white" style="background:#f0f2f5;border-color:#cbd2db" title="Robot White"></button>
+            <button class="swatch" data-ctrl-color="blue" style="background:#1d6fd1" title="Shock Blue"></button>
+            <button class="swatch" data-ctrl-color="red" style="background:#d13c40" title="Pulse Red"></button>
+            <button class="swatch" data-ctrl-color="green" style="background:#2b8a2b" title="Velocity Green"></button>
+            <button class="swatch" data-ctrl-color="elite" style="background:#101113" title="Elite Black"></button>
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title">О программе</div>
+          <div class="section-sub">XPadFourge · MIT (код) · CC BY 4.0 (модели и рендеры) · OFL 1.1 (шрифты)</div>
+          <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn" onclick="openView('about')">Атрибуции и лицензии</button>
+            <button class="btn" onclick="openView('test')">Проверить ввод</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ЭКРАН 3: КАЛИБРОВКА -->
+    <section class="view" id="view-calibration">
+      <div class="back-row">
+        <button class="back-btn" onclick="openView('home')" aria-label="Назад">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div class="view-title">Калибровка</div>
+      </div>
+
+      <div class="section-card">
+        <div class="section-sub">В реальном приложении здесь читаются сырые значения evdev. Для теста подвигайте ползунки — точки в осях будут двигаться.</div>
+        <div class="calib-grid">
+          <div class="calib-box">
+            <div class="row-label">Левый стик</div>
+            <div class="stick-viz" id="leftStickViz"><div class="stick-dot" id="leftStickDot"></div></div>
+            <input type="range" id="lsx" min="-100" max="100" value="0" aria-label="Левый стик X">
+            <input type="range" id="lsy" min="-100" max="100" value="0" aria-label="Левый стик Y">
+          </div>
+          <div class="calib-box">
+            <div class="row-label">Правый стик</div>
+            <div class="stick-viz" id="rightStickViz"><div class="stick-dot" id="rightStickDot"></div></div>
+            <input type="range" id="rsx" min="-100" max="100" value="0" aria-label="Правый стик X">
+            <input type="range" id="rsy" min="-100" max="100" value="0" aria-label="Правый стик Y">
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
+          <button class="btn btn-accent" id="autoCalibBtn">Автокалибровка мёртвой зоны</button>
+          <button class="btn">Сброс к заводским</button>
+        </div>
+        <div class="section-sub" id="calibResult" style="margin-top:8px;">Мёртвая зона: ещё не рассчитана</div>
+      </div>
+    </section>
+
+    <!-- ЭКРАН 4: МЁРТВЫЕ ЗОНЫ -->
+    <section class="view" id="view-deadzones">
+      <div class="back-row">
+        <button class="back-btn" onclick="openView('home')" aria-label="Назад">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div class="view-title">Мёртвые зоны</div>
+      </div>
+
+      <div class="section-card">
+        <div class="row">
+          <div><div class="row-label">Форма зоны</div><div class="row-sub">Круг / крест / квадрат / гибрид</div></div>
+          <div class="segmented" id="dzShapeSeg">
+            <button data-shape="circle" class="active">Круг</button>
+            <button data-shape="cross">Крест</button>
+            <button data-shape="square">Квадрат</button>
+            <button data-shape="hybrid">Гибрид</button>
+          </div>
+        </div>
+
+        <div class="zone-visual">
+          <div class="zone-ring" id="dzRing"></div>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head"><span>Левый стик</span><span id="dzLeftVal">12%</span></div>
+          <input type="range" id="dzLeft" min="0" max="50" value="12">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Правый стик</span><span id="dzRightVal">15%</span></div>
+          <input type="range" id="dzRight" min="0" max="50" value="15">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Триггеры LT/RT</span><span id="dzTrigVal">8%</span></div>
+          <input type="range" id="dzTrig" min="0" max="40" value="8">
+        </div>
+
+        <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+          <button class="btn btn-accent" onclick="alert('В приложении: EVIOCSABS / HID-BPF (xmorpheo) — настройки применены')">Применить</button>
+          <button class="btn" id="resetDzBtn">Сбросить</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ЭКРАН 5: ПОДСВЕТКА GUIDE -->
+    <section class="view" id="view-led">
+      <div class="back-row">
+        <button class="back-btn" onclick="openView('home')" aria-label="Назад">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div class="view-title">Подсветка кнопки Xbox</div>
+      </div>
+
+      <div class="section-card">
+        <div class="row">
+          <div><div class="row-label">Подсветка Guide</div><div class="row-sub">/sys/class/leds/gip*/ или xpadN/</div></div>
+          <div class="segmented" id="ledModeSeg">
+            <button data-led="on" class="active">Вкл</button>
+            <button data-led="off">Выкл</button>
+          </div>
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Яркость</span><span id="ledBrightVal">70%</span></div>
+          <input type="range" id="ledBright" min="0" max="100" value="70">
+        </div>
+        <div class="row">
+          <div><div class="row-label">Режим</div><div class="row-sub">Статичная / пульсация / мигание / вращение</div></div>
+          <select id="ledPattern" style="background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
+            <option value="static">Статичная</option>
+            <option value="pulse">Пульсация</option>
+            <option value="blink">Мигание</option>
+            <option value="rotate">Вращение</option>
+          </select>
+        </div>
+        <div class="row">
+          <div><div class="row-label">Цвет RGB</div><div class="row-sub">Только для Elite Series 2 (в железо)</div></div>
+          <input type="color" id="ledColorInput" value="#19e619" style="width:44px;height:36px;border:0;background:transparent;">
+        </div>
+        <div class="section-sub" style="margin-top:8px;">Изменения сразу отражаются на кнопке Guide на главном экране.</div>
+      </div>
+    </section>
+
+    <!-- ЭКРАН 6: ПРОШИВКА -->
+    <section class="view" id="view-firmware">
+      <div class="back-row">
+        <button class="back-btn" onclick="openView('home')" aria-label="Назад">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div class="view-title">Прошивка</div>
+      </div>
+      <div class="section-card">
+        <div class="row">
+          <div><div class="row-label">Текущая версия</div><div class="row-sub" id="fwCurrent">5.15.1.0 (демо)</div></div>
+          <span class="badge">USB</span>
+        </div>
+        <div class="section-sub" style="margin-top:8px;">В реальном приложении: обновление только по USB-кабелю через логику xboxctl. Через Bluetooth и донгл прошивка недоступна.</div>
+        <div class="primary-actions" style="justify-content:flex-start;margin-top:12px;">
+          <button class="btn btn-accent" id="fwUpdateBtn">Проверить и обновить</button>
+        </div>
+        <div class="progress"><div id="fwProgress"></div></div>
+        <div class="section-sub" id="fwStatus">Ожидание</div>
+      </div>
+    </section>
+
+    <!-- ЭКРАН 7: КНОПКИ -->
+    <section class="view" id="view-buttons">
+      <div class="back-row">
+        <button class="back-btn" onclick="openView('home')" aria-label="Назад">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div class="view-title">Переназначение кнопок</div>
+      </div>
+      <div class="section-card">
+        <div class="section-sub">MVP: для Elite Series 2 — до 3 профилей и запись в железо. Для обычных геймпадов — переназначение через evdev/uinput.</div>
+        <div class="row"><div class="row-label">A / B / X / Y</div><span class="badge">Стандарт</span></div>
+        <div class="row"><div class="row-label">Лепестки P1–P4</div><span class="badge">Elite</span></div>
+        <div class="row"><div class="row-label">Профиль</div><span class="badge">1 из 3</span></div>
+      </div>
+    </section>
+
+    <!-- ЭКРАН 8: ТЕСТ -->
+    <section class="view" id="view-test">
+      <div class="back-row">
+        <button class="back-btn" onclick="openView('home')" aria-label="Назад">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div class="view-title">Тест ввода</div>
+      </div>
+      <div class="section-card">
+        <div class="section-sub">Нажимайте кнопки ниже (эмуляция нажатий геймпада) — в реальном приложении сюда приходят события evdev.</div>
+        <div id="testButtons" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;"></div>
+        <div class="section-sub" id="testLog" style="margin-top:12px;">Последнее событие: —</div>
+      </div>
+    </section>
+
+    <!-- ЭКРАН 9: О ПРОГРАММЕ -->
+    <section class="view" id="view-about">
+      <div class="back-row">
+        <button class="back-btn" onclick="openView('home')" aria-label="Назад">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div class="view-title">О программе</div>
+      </div>
+
+      <div class="section-card">
+        <div class="section-title">XPadFourge</div>
+        <div class="section-sub">Xbox controller configuration for Linux. Не аффилирован с Microsoft Corporation. «Xbox» — товарный знак Microsoft, используется только для описания совместимых устройств.</div>
+      </div>
+
+      <div class="section-card">
+        <div class="section-title">Лицензии</div>
+        <div class="row"><div class="row-label">Код приложения</div><span class="badge">MIT</span></div>
+        <div class="row"><div class="row-label">3D-модели и пре-рендеры</div><span class="badge">CC BY 4.0</span></div>
+        <div class="row"><div class="row-label">Шрифт Inter</div><span class="badge">SIL OFL 1.1</span></div>
+        <div class="row"><div class="row-label">Иконки (Lucide)</div><span class="badge">ISC</span></div>
+      </div>
+
+      <div class="section-card">
+        <div class="section-title">Атрибуции (из ATTRIBUTION.md)</div>
+        <div class="license-box">
+          • Xbox Inalambric Controller (White) — автор: Chistodrako._. (DogexorRexUwU), источник: <a href="https://sketchfab.com/3d-models/xbox-inalambric-controller-white-f18a70fc10414ef5a39b55de68f12823" target="_blank" rel="noopener">Sketchfab</a>, лицензия CC BY 4.0<br>
+          • Xbox Elite Controller — автор: Rusfort, источник: <a href="https://sketchfab.com/3d-models/xbox-elite-controller-32aad0ff25f7446b8afe649ea3cc9e43" target="_blank" rel="noopener">Sketchfab</a>, лицензия CC BY 4.0<br>
+          • Пре-рендеры assets/pads/**/*.png — производные работы, CC BY 4.0<br>
+          • Полные атрибуции и тексты лицензий — ATTRIBUTION.md, LICENSES/
+        </div>
+        <div class="section-sub" style="margin-top:8px;">В приложении список генерируется из встроенного ATTRIBUTION.md; ссылки открываются в браузере.</div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========== НИЖНЯЯ НАВИГАЦИЯ ========== -->
+  <nav class="bottom-nav" aria-label="Основная навигация">
+    <button class="nav-item active" data-nav="home" onclick="openView('home')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
+      <span>Главная</span>
+    </button>
+    <button class="nav-item" data-nav="deadzones" onclick="openView('deadzones')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>
+      <span>Настройка</span>
+    </button>
+    <button class="nav-item" data-nav="settings" onclick="openView('settings')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      <span>Настройки</span>
+    </button>
+  </nav>
+</div>
+
+<!-- ========== BOTTOM SHEET: УСТАНОВКА ДРАЙВЕРА ========== -->
+<div class="sheet-backdrop" id="driverSheet">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="section-title">Установка драйвера xone</div>
+    <div class="section-sub">Будет установлена авторская сборка xone с отображением заряда, отключён конфликтующий xpad, загружен модуль. Запрос прав через polkit.</div>
+    <div class="progress"><div id="driverProgress"></div></div>
+    <div class="section-sub" id="driverStep">Ожидание нажатия</div>
+    <div class="primary-actions" style="justify-content:flex-end;margin-top:14px;">
+      <button class="btn" id="closeDriverSheet">Закрыть</button>
+      <button class="btn btn-accent" id="runDriverInstall">Установить сейчас</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  /* ========== ДАННЫЕ КОНТРОЛЛЕРОВ ========== */
+  const CONTROLLERS = {
+    black: {
+      name: "Беспроводной геймпад Xbox",
+      colorLabel: "Carbon Black",
+      conn: "📶 Bluetooth",
+      drv: "Драйвер: xpadneo",
+      battery: 78,
+      batteryExtra: "78% · ~6 ч",
+      led: "Guide: 70 % · статичная",
+      vars: {
+        "--pad-hi":"#3b3e42","--pad-mid":"#24262a","--pad-low":"#121315",
+        "--pad-edge":"#0a0b0c","--grip-hi":"#2e3135","--grip-low":"#16181a",
+        "--well":"#080909","--stick-rim":"#26292d","--stick-cap-hi":"#474b50",
+        "--stick-cap-mid":"#202226","--stick-cap-low":"#0c0d0f",
+        "--dpad-hi":"#2b2e32","--dpad-low":"#0f1012",
+        "--bumper-hi":"#3d4045","--bumper-low":"#191b1e",
+        "--btn-face":"#121315","--btn-stroke":"#383b40"
+      }
+    },
+    white: {
+      name: "Беспроводной геймпад Xbox",
+      colorLabel: "Robot White",
+      conn: "🔌 USB",
+      drv: "Драйвер: xone",
+      battery: 100,
+      batteryExtra: "100% · USB",
+      led: "Guide: 100 % · статичная",
+      vars: {
+        "--pad-hi":"#ffffff","--pad-mid":"#e6e8eb","--pad-low":"#bfc3c8",
+        "--pad-edge":"#7a7e84","--grip-hi":"#d4d7dc","--grip-low":"#aeb2b8",
+        "--well":"#9ea2a8","--stick-rim":"#d7dae0","--stick-cap-hi":"#ffffff",
+        "--stick-cap-mid":"#e2e5e9","--stick-cap-low":"#b2b6bc",
+        "--dpad-hi":"#f4f5f7","--dpad-low":"#b8bcc2",
+        "--bumper-hi":"#ffffff","--bumper-low":"#cfd3d8",
+        "--btn-face":"#15171a","--btn-stroke":"#454a50"
+      }
+    },
+    green: {
+      name: "Беспроводной геймпад Xbox",
+      colorLabel: "Velocity Green",
+      conn: "🎮 Донгл Xbox Wireless",
+      drv: "Драйвер: xone",
+      battery: 92,
+      batteryExtra: "92% · ~8 ч",
+      led: "Guide: 85 % · пульсация",
+      vars: {
+        "--pad-hi":"#3fa63f","--pad-mid":"#247a24","--pad-low":"#124d12",
+        "--pad-edge":"#0a2e0a","--grip-hi":"#2b8a2b","--grip-low":"#145214",
+        "--well":"#0c320c","--stick-rim":"#1f5c1f","--stick-cap-hi":"#3d9e3d",
+        "--stick-cap-mid":"#1e6b1e","--stick-cap-low":"#0e3d0e",
+        "--dpad-hi":"#359135","--dpad-low":"#145014",
+        "--bumper-hi":"#47b347","--bumper-low":"#1a611a",
+        "--btn-face":"#0e1a0e","--btn-stroke":"#2e5c2e"
+      }
+    },
+    blue: {
+      name: "Беспроводной геймпад Xbox", colorLabel: "Shock Blue",
+      conn: "📶 Bluetooth", drv: "Драйвер: xpadneo", battery: 64,
+      batteryExtra: "64% · ~4 ч", led: "Guide: 60 % · статичная",
+      vars: {
+        "--pad-hi":"#3b8beb","--pad-mid":"#1c5fb8","--pad-low":"#0e3a78",
+        "--pad-edge":"#08264e","--grip-hi":"#174f9a","--grip-low":"#0a2a57",
+        "--well":"#061d3d","--stick-rim":"#103a73","--stick-cap-hi":"#2f7ad6",
+        "--stick-cap-mid":"#17529e","--stick-cap-low":"#092d5c",
+        "--dpad-hi":"#2466be","--dpad-low":"#0d396f",
+        "--bumper-hi":"#2f7ad6","--bumper-low":"#104380",
+        "--btn-face":"#0b1624","--btn-stroke":"#2c4f7c"
+      }
+    },
+    red: {
+      name: "Беспроводной геймпад Xbox", colorLabel: "Pulse Red",
+      conn: "📶 Bluetooth", drv: "Драйвер: xpadneo", battery: 55,
+      batteryExtra: "55% · ~3.5 ч", led: "Guide: 75 % · статичная",
+      vars: {
+        "--pad-hi":"#e05a5e","--pad-mid":"#a82b30","--pad-low":"#64161a",
+        "--pad-edge":"#3d0d10","--grip-hi":"#8f2328","--grip-low":"#4a1013",
+        "--well":"#360b0d","--stick-rim":"#6e1a1e","--stick-cap-hi":"#c94a4f",
+        "--stick-cap-mid":"#8e262b","--stick-cap-low":"#4d1215",
+        "--dpad-hi":"#9c2a2f","--dpad-low":"#571418",
+        "--bumper-hi":"#d14c51","--bumper-low":"#70191d",
+        "--btn-face":"#1e0c0d","--btn-stroke":"#63292c"
+      }
+    },
+    elite: {
+      name: "Xbox Elite Wireless Controller Series 2", colorLabel: "Elite Black",
+      conn: "🔌 USB", drv: "Драйвер: xone", battery: 88,
+      batteryExtra: "88% · ~11 ч", led: "Guide: 90 % · RGB",
+      vars: {
+        "--pad-hi":"#2a2c30","--pad-mid":"#17181b","--pad-low":"#090a0b",
+        "--pad-edge":"#050506","--grip-hi":"#1f2124","--grip-low":"#0d0e10",
+        "--well":"#050606","--stick-rim":"#1b1d20","--stick-cap-hi":"#3a3d42",
+        "--stick-cap-mid":"#181a1d","--stick-cap-low":"#08090a",
+        "--dpad-hi":"#26282b","--dpad-low":"#0b0c0e",
+        "--bumper-hi":"#2d3034","--bumper-low":"#111214",
+        "--btn-face":"#0d0e10","--btn-stroke":"#35383d"
+      }
+    }
+  };
+
+  const PAD_IMAGES = {
+    black: "assets/pads/series-x/carbon-black/pad@2x.png",
+    white: "assets/pads/series-x/robot-white/pad@2x.png",
+    green: "assets/pads/series-x/velocity-green/pad@2x.png",
+    blue: "assets/pads/series-x/shock-blue/pad@2x.png",
+    red: "assets/pads/series-x/pulse-red/pad@2x.png",
+    elite: "assets/pads/elite-2/carbon-black/pad@2x.png"
+  };
+
+  let activeCtrl = "black";
+  let ledEnabled = true;
+
+  /* ========== АДАПТИВНАЯ ЛОГИКА LAYOUT ========== */
+  function updateLayoutMode() {
+    const w = window.innerWidth;
+    document.documentElement.dataset.layout = w >= 900 ? "desktop" : "mobile";
+  }
+  window.addEventListener("resize", updateLayoutMode);
+  updateLayoutMode();
+
+  /* ========== НАВИГАЦИЯ ПО ЭКРАНАМ ========== */
+  function openView(name) {
+    document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+    const target = document.getElementById("view-" + name);
+    if (target) target.classList.add("active");
+
+    document.querySelectorAll(".nav-item").forEach(n => {
+      n.classList.toggle("active", n.dataset.nav === name ||
+        (name !== "home" && name !== "settings" && n.dataset.nav === "deadzones"));
+    });
+
+    const main = document.querySelector(".main");
+    if (main) main.scrollTop = 0;
+  }
+
+  /* ========== ТЕМА И АКЦЕНТ ========== */
+  function setUiTheme(mode) {
+    if (mode === "system") {
+      const prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+      document.documentElement.dataset.uiTheme = prefersLight ? "light" : "dark";
+    } else {
+      document.documentElement.dataset.uiTheme = mode;
+    }
+    document.querySelectorAll("#themeSeg button").forEach(b => {
+      b.classList.toggle("active", b.dataset.theme === mode);
+    });
+    try { localStorage.setItem("xpf-ui-theme", mode); } catch(e) {}
+  }
+
+  function setAccent(name, customHex) {
+    const root = document.documentElement;
+    if (name === "custom" && customHex) {
+      root.dataset.accent = "custom";
+      root.style.setProperty("--accent", customHex);
+      root.style.setProperty("--accent-strong", customHex);
+      root.style.setProperty("--accent-soft", hexToRgba(customHex, 0.15));
+      root.style.setProperty("--accent-glow", hexToRgba(customHex, 0.35));
+      document.getElementById("accentHexLabel").textContent = customHex.toUpperCase();
+      document.querySelectorAll("#accentSwatches .swatch").forEach(s => s.classList.remove("active"));
+    } else {
+      root.dataset.accent = name;
+      root.style.removeProperty("--accent");
+      root.style.removeProperty("--accent-strong");
+      root.style.removeProperty("--accent-soft");
+      root.style.removeProperty("--accent-glow");
+      document.querySelectorAll("#accentSwatches .swatch").forEach(s => {
+        s.classList.toggle("active", s.dataset.accent === name);
+      });
+      const map = { green:"#19b319", blue:"#39a7ff", red:"#ff5a5f", violet:"#b565ff", amber:"#f59e0b" };
+      document.getElementById("accentHexLabel").textContent = (map[name] || "#19b319").toUpperCase();
+    }
+  }
+
+  function hexToRgba(hex, alpha) {
+    const h = hex.replace("#","");
+    const n = h.length === 3 ? h.split("").map(c => c + c).join("") : h;
+    const r = parseInt(n.slice(0,2),16), g = parseInt(n.slice(2,4),16), b = parseInt(n.slice(4,6),16);
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+
+  /* ========== ПРИМЕНЕНИЕ КОНТРОЛЛЕРА ========== */
+  function applyController(key) {
+    const c = CONTROLLERS[key] || CONTROLLERS.black;
+    activeCtrl = key;
+    const root = document.documentElement;
+    Object.entries(c.vars).forEach(([k,v]) => root.style.setProperty(k, v));
+
+    const padImg = document.getElementById("padRender");
+    if (padImg && PAD_IMAGES[key]) {
+      padImg.src = PAD_IMAGES[key];
+      padImg.alt = "Рендер геймпада: " + c.colorLabel;
+    }
+
+    document.getElementById("padTitle").textContent = c.name;
+    document.getElementById("colorBadge").textContent = c.colorLabel;
+    document.getElementById("connBadge").textContent = c.conn;
+    document.getElementById("drvBadge").textContent = c.drv;
+    document.getElementById("ledText").textContent = ledEnabled ? c.led : "Guide: выкл";
+
+    document.querySelectorAll(".ctrl-tab").forEach(t => {
+      t.classList.toggle("active", t.dataset.ctrl === key);
+    });
+    document.querySelectorAll("#controllerColorSwatches .swatch").forEach(s => {
+      s.classList.toggle("active", s.dataset.ctrlColor === key);
+    });
+
+    // Если активна не вкладка из верхних (blue/red/elite), обновим подсветку
+    const tab = document.querySelector(`.ctrl-tab[data-ctrl="${key}"]`);
+    if (tab) {
+      document.querySelectorAll(".ctrl-tab").forEach(t => t.classList.remove("active"));
+      tab.classList.add("active");
+    }
+  }
+
+  /* ========== СОБЫТИЯ UI ========== */
+  // Верхние вкладки
+  document.getElementById("ctrlTabs").addEventListener("click", e => {
+    const tab = e.target.closest(".ctrl-tab");
+    if (tab) applyController(tab.dataset.ctrl);
+  });
+
+  // Быстрая кнопка темы
+  document.getElementById("themeQuickBtn").addEventListener("click", () => {
+    const cur = document.documentElement.dataset.uiTheme;
+    setUiTheme(cur === "dark" ? "light" : "dark");
+  });
+
+  // Переход в настройки
+  document.getElementById("openSettingsBtn").addEventListener("click", () => openView("settings"));
+
+  // Сегмент темы
+  document.getElementById("themeSeg").addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if (b) setUiTheme(b.dataset.theme);
+  });
+
+  // Пресеты акцента
+  document.getElementById("accentSwatches").addEventListener("click", e => {
+    const b = e.target.closest(".swatch");
+    if (b) setAccent(b.dataset.accent);
+  });
+
+  // Свой цвет акцента
+  document.getElementById("customAccentInput").addEventListener("input", e => {
+    setAccent("custom", e.target.value);
+  });
+
+  // Выбор цвета геймпада в настройках
+  document.getElementById("controllerColorSwatches").addEventListener("click", e => {
+    const b = e.target.closest(".swatch");
+    if (b) applyController(b.dataset.ctrlColor);
+  });
+
+  // Тумблер LED с главного экрана
+  document.getElementById("ledToggleBtn").addEventListener("click", () => {
+    ledEnabled = !ledEnabled;
+    document.documentElement.style.setProperty("--led-opacity", ledEnabled ? "1" : "0");
+    const c = CONTROLLERS[activeCtrl] || CONTROLLERS.black;
+    document.getElementById("ledText").textContent = ledEnabled ? c.led : "Guide: выкл";
+    document.getElementById("ledBadge").classList.toggle("led-on", ledEnabled);
+    document.querySelectorAll("#ledModeSeg button").forEach(b => {
+      b.classList.toggle("active", (b.dataset.led === "on") === ledEnabled);
+    });
+  });
+
+  // Установка драйвера (bottom sheet)
+  const driverSheet = document.getElementById("driverSheet");
+  function openDriverSheet() {
+    driverSheet.classList.add("open");
+    document.getElementById("driverProgress").style.width = "0%";
+    document.getElementById("driverStep").textContent = "Ожидание нажатия";
+  }
+  document.getElementById("installDriverBtn").addEventListener("click", openDriverSheet);
+  document.getElementById("settingsInstallDriverBtn").addEventListener("click", openDriverSheet);
+  document.getElementById("closeDriverSheet").addEventListener("click", () => driverSheet.classList.remove("open"));
+  driverSheet.addEventListener("click", e => { if (e.target === driverSheet) driverSheet.classList.remove("open"); });
+
+  document.getElementById("runDriverInstall").addEventListener("click", () => {
+    const steps = [
+      "Запрос прав через polkit…",
+      "Проверка дистрибутива (apt/dnf/pacman)…",
+      "Установка xone-dkms (авторская сборка)…",
+      "Отключение конфликтующего xpad…",
+      "Загрузка модуля xone…",
+      "Проверка геймпада и донгла…",
+      "Готово: драйвер xone установлен"
+    ];
+    let i = 0;
+    const p = document.getElementById("driverProgress");
+    const s = document.getElementById("driverStep");
+    const tick = () => {
+      if (i >= steps.length) {
+        document.getElementById("driverStatusText").textContent = "Установлен (xone, авторская сборка)";
+        document.getElementById("driverBatteryMode").textContent = "Уровни + % от драйвера";
+        return;
+      }
+      s.textContent = steps[i];
+      p.style.width = Math.round(((i + 1) / steps.length) * 100) + "%";
+      i++;
+      setTimeout(tick, 550);
+    };
+    tick();
+  });
+
+  /* ========== КАЛИБРОВКА (интерактив) ========== */
+  function updateStick(dotId, x, y) {
+    const dot = document.getElementById(dotId);
+    // 100 -> ~32px смещение в пределах 110px круга
+    dot.style.transform = `translate(calc(-50% + ${x * 0.34}px), calc(-50% + ${y * 0.34}px))`;
+  }
+  ["lsx","lsy"].forEach(id => {
+    document.getElementById(id).addEventListener("input", () => {
+      updateStick("leftStickDot", +document.getElementById("lsx").value, +document.getElementById("lsy").value);
+    });
+  });
+  ["rsx","rsy"].forEach(id => {
+    document.getElementById(id).addEventListener("input", () => {
+      updateStick("rightStickDot", +document.getElementById("rsx").value, +document.getElementById("rsy").value);
+    });
+  });
+  document.getElementById("autoCalibBtn").addEventListener("click", () => {
+    document.getElementById("calibResult").textContent = "Рассчитано по джиттеру: L 0.08 / R 0.11 (1.5× макс. отклонения) — сохранено";
+    document.getElementById("dzLeft").value = 8;
+    document.getElementById("dzRight").value = 11;
+    updateDzVisual();
+  });
+
+  /* ========== МЁРТВЫЕ ЗОНЫ ========== */
+  function updateDzVisual() {
+    const l = +document.getElementById("dzLeft").value;
+    const r = +document.getElementById("dzRight").value;
+    const t = +document.getElementById("dzTrig").value;
+    document.getElementById("dzLeftVal").textContent = l + "%";
+    document.getElementById("dzRightVal").textContent = r + "%";
+    document.getElementById("dzTrigVal").textContent = t + "%";
+    const ring = document.getElementById("dzRing");
+    ring.style.setProperty("--dz", Math.max(l, r) + "%");
+  }
+  ["dzLeft","dzRight","dzTrig"].forEach(id => {
+    document.getElementById(id).addEventListener("input", updateDzVisual);
+  });
+  document.getElementById("resetDzBtn").addEventListener("click", () => {
+    document.getElementById("dzLeft").value = 12;
+    document.getElementById("dzRight").value = 15;
+    document.getElementById("dzTrig").value = 8;
+    updateDzVisual();
+  });
+
+  /* ========== ПОДСВЕТКА LED ========== */
+  document.getElementById("ledModeSeg").addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    ledEnabled = b.dataset.led === "on";
+    document.querySelectorAll("#ledModeSeg button").forEach(x => x.classList.toggle("active", x === b));
+    document.documentElement.style.setProperty("--led-opacity", ledEnabled ? "1" : "0");
+    const c = CONTROLLERS[activeCtrl] || CONTROLLERS.black;
+    document.getElementById("ledText").textContent = ledEnabled ? c.led : "Guide: выкл";
+  });
+
+  document.getElementById("ledBright").addEventListener("input", e => {
+    const v = +e.target.value;
+    document.getElementById("ledBrightVal").textContent = v + "%";
+    document.documentElement.style.setProperty("--led-opacity", ledEnabled ? Math.max(0.15, v/100) : 0);
+  });
+
+  document.getElementById("ledColorInput").addEventListener("input", e => {
+    document.documentElement.style.setProperty("--led-color", e.target.value);
+  });
+
+  /* ========== ПРОШИВКА (демо) ========== */
+  document.getElementById("fwUpdateBtn").addEventListener("click", () => {
+    const p = document.getElementById("fwProgress");
+    const s = document.getElementById("fwStatus");
+    let v = 0;
+    s.textContent = "Проверка обновлений (только USB)…";
+    const t = setInterval(() => {
+      v += 10;
+      p.style.width = v + "%";
+      if (v >= 100) {
+        clearInterval(t);
+        s.textContent = "Прошивка обновлена (демо). В реальном приложении — запись официального файла MS через xboxctl.";
+        document.getElementById("fwCurrent").textContent = "5.15.2.0 (демо)";
+      } else {
+        s.textContent = "Запись прошивки… не отключайте USB (" + v + "%)";
+      }
+    }, 300);
+  });
+
+  /* ========== ТЕСТ КНОПОК ========== */
+  const TEST_BTNS = ["A","B","X","Y","LB","RB","LT","RT","View","Menu","Share","Guide","D-Pad ↑","D-Pad ↓","D-Pad ←","D-Pad →"];
+  const testWrap = document.getElementById("testButtons");
+  TEST_BTNS.forEach(name => {
+    const b = document.createElement("button");
+    b.className = "btn";
+    b.textContent = name;
+    b.addEventListener("click", () => {
+      document.getElementById("testLog").textContent = "Последнее событие: " + name + " (нажато)";
+      b.style.borderColor = "var(--accent)";
+      setTimeout(() => b.style.borderColor = "", 180);
+    });
+    testWrap.appendChild(b);
+  });
+
+  /* ========== ВОССТАНОВЛЕНИЕ СОСТОЯНИЯ ========== */
+  try {
+    const savedTheme = localStorage.getItem("xpf-ui-theme");
+    if (savedTheme) setUiTheme(savedTheme);
+  } catch(e) {}
+  setUiTheme(document.documentElement.dataset.uiTheme || "dark");
+  applyController("black");
+  updateDzVisual();
+</script>
+</body>
+</html>

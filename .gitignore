@@ -1,0 +1,21 @@
+# build artifacts
+node_modules/
+src-tauri/target/
+dist/
+*.AppImage
+*.deb
+*.rpm
+*.log
+
+# Python
+__pycache__/
+*.pyc
+
+# local / user data
+xone-battery/
+видео/
+.directory
+
+# IDE
+.vscode/
+.idea/
