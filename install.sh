@@ -83,9 +83,10 @@ install_system_deps() {
         base-devel curl wget git file nodejs npm pnpm rust
         webkit2gtk-4.1 gtk3 libsoup3 librsvg openssl
         libayatana-appindicator patchelf xdo
+        dkms libarchive
       )
-      if [ "$WITH_DRIVER" -eq 1 ]; then
-        pkgs+=(dkms linux-headers libarchive)
+      if [ ! -d "/lib/modules/$(uname -r)/build" ]; then
+        pkgs+=(linux-headers)
       fi
       if [ "$WITH_XMORPHEO" -eq 1 ]; then
         pkgs+=(clang bpftool libelf zlib)
@@ -98,9 +99,9 @@ install_system_deps() {
         build-essential curl wget git file pkg-config \
         libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev \
         librsvg2-dev libayatana-appindicator3-dev libxdo-dev \
-        libssl-dev patchelf
-      if [ "$WITH_DRIVER" -eq 1 ]; then
-        run_root apt-get install -y dkms libarchive-tools "linux-headers-$(uname -r)" || \
+        libssl-dev patchelf dkms libarchive-tools
+      if [ ! -d "/lib/modules/$(uname -r)/build" ]; then
+        run_root apt-get install -y "linux-headers-$(uname -r)" || \
           warn "linux-headers-$(uname -r) не найден — установите headers для вашего ядра вручную"
       fi
       if [ "$WITH_XMORPHEO" -eq 1 ]; then
@@ -122,10 +123,10 @@ install_system_deps() {
         gcc gcc-c++ make curl wget file git pkgconf-pkg-config
         webkit2gtk4.1-devel gtk3-devel libsoup3-devel
         librsvg2-devel openssl-devel libappindicator-gtk3-devel
-        libxdo-devel patchelf nodejs npm
+        libxdo-devel patchelf nodejs npm dkms bsdtar
       )
-      if [ "$WITH_DRIVER" -eq 1 ]; then
-        pkgs+=(dkms kernel-devel bsdtar)
+      if [ ! -d "/lib/modules/$(uname -r)/build" ]; then
+        pkgs+=(kernel-devel)
       fi
       if [ "$WITH_XMORPHEO" -eq 1 ]; then
         pkgs+=(clang bpftool elfutils-libelf-devel zlib-devel)
@@ -236,7 +237,7 @@ fi
 if [ "$WITH_DRIVER" -eq 1 ]; then
   if [ -x "$ROOT/driver/xone/install.sh" ]; then
     say "Устанавливаю драйвер xone (DKMS)"
-    if run_root bash -c "cd '$ROOT/driver/xone' && ./install.sh"; then
+    if run_root env XONE_VERSION=0.6.1-battery bash -c "cd '$ROOT/driver/xone' && ./install.sh"; then
       say "Скачиваю и устанавливаю прошивку донгла"
       run_root bash -c "cd '$ROOT/driver/xone' && ./install/firmware.sh --skip-disclaimer" || \
         warn "Прошивка донгла не установлена — проверьте bsdtar и доступ к сети"
@@ -286,8 +287,9 @@ if [ "$NO_BUILD" -eq 0 ] && [ "$NO_INSTALL" -eq 0 ]; then
     say "Устанавливаю AppImage в $INSTALL_DIR"
     mkdir -p "$INSTALL_DIR" "$HOME/.local/share/applications" \
       "$HOME/.local/share/icons/hicolor/512x512/apps"
-    cp "$APPIMAGE" "$INSTALL_DIR/XPadFourge.AppImage"
-    chmod +x "$INSTALL_DIR/XPadFourge.AppImage"
+    cp "$APPIMAGE" "$INSTALL_DIR/.XPadFourge.AppImage.new"
+    chmod +x "$INSTALL_DIR/.XPadFourge.AppImage.new"
+    mv -f "$INSTALL_DIR/.XPadFourge.AppImage.new" "$INSTALL_DIR/XPadFourge.AppImage"
     cp "$ROOT/src-tauri/icons/icon.png" \
       "$HOME/.local/share/icons/hicolor/512x512/apps/xpadfourge.png"
     cat > "$HOME/.local/share/applications/xpadfourge.desktop" <<EOF

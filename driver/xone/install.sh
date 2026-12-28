@@ -36,7 +36,9 @@ if [ -f /usr/local/bin/xow ]; then
     exit 1
 fi
 
-if [ -n "${SUDO_USER:-}" ]; then
+if [ -n "${XONE_VERSION:-}" ]; then
+    version="$XONE_VERSION"
+elif [ -n "${SUDO_USER:-}" ]; then
     # Run as normal user to prevent "unsafe repository" error
     version=$(sudo -u "$SUDO_USER" git describe --tags 2> /dev/null || echo unknown)
 else

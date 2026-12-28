@@ -8,7 +8,8 @@ use devices::DeviceInfo;
 use input::InputError;
 use serde::Serialize;
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -348,7 +349,7 @@ fn which(bin: &str) -> bool {
 }
 
 #[tauri::command]
-fn driver_status() -> DriverStatus {
+fn driver_status(app: AppHandle) -> DriverStatus {
     let candidates = [
         "xone_gip",
         "xone_gip_gamepad",
@@ -361,7 +362,7 @@ fn driver_status() -> DriverStatus {
             modules.push(name.to_string());
         }
     }
-    let installer = find_install_script().map(|p| p.to_string_lossy().to_string());
+    let installer = find_install_script(&app).map(|p| p.to_string_lossy().to_string());
     DriverStatus {
         loaded: !modules.is_empty(),
         modules,
@@ -369,7 +370,35 @@ fn driver_status() -> DriverStatus {
     }
 }
 
-fn find_install_script() -> Option<PathBuf> {
+fn find_xone_dir_under(base: &Path, depth: u8) -> Option<PathBuf> {
+    if depth > 8 {
+        return None;
+    }
+    let entries = fs::read_dir(base).ok()?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            if let Some(found) = find_xone_dir_under(&path, depth + 1) {
+                return Some(found);
+            }
+        } else if path.file_name().and_then(|n| n.to_str()) == Some("install.sh") {
+            let is_xone = path
+                .parent()
+                .and_then(|p| p.file_name())
+                .and_then(|n| n.to_str())
+                .map(|n| n == "xone")
+                .unwrap_or(false);
+            if is_xone {
+                if let Some(parent) = path.parent() {
+                    return Some(parent.to_path_buf());
+                }
+            }
+        }
+    }
+    None
+}
+
+fn find_install_script(app: &AppHandle) -> Option<PathBuf> {
     let mut candidates = Vec::new();
     let mut push_dir = |base: PathBuf| {
         candidates.push(base.join("driver/xone/install.sh"));
@@ -389,25 +418,121 @@ fn find_install_script() -> Option<PathBuf> {
             }
         }
     }
-    candidates.into_iter().find(|p| p.is_file())
+    if let Some(p) = candidates.into_iter().find(|p| p.is_file()) {
+        return Some(p);
+    }
+    // В AppImage/установленной сборке исходники драйвера лежат в resources.
+    if let Ok(resource_dir) = app.path().resource_dir() {
+        if let Some(dir) = find_xone_dir_under(&resource_dir, 0) {
+            let script = dir.join("install.sh");
+            if script.is_file() {
+                return Some(script);
+            }
+        }
+    }
+    None
+}
+
+fn copy_dir_all(src: &Path, dst: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(dst)?;
+    for entry in fs::read_dir(src)? {
+        let entry = entry?;
+        let ty = entry.file_type()?;
+        let from = entry.path();
+        let to = dst.join(entry.file_name());
+        if ty.is_dir() {
+            copy_dir_all(&from, &to)?;
+        } else if ty.is_file() {
+            fs::copy(&from, &to)?;
+        }
+    }
+    Ok(())
 }
 
 #[tauri::command]
-fn install_driver() -> Result<String, String> {
-    let script = find_install_script().ok_or_else(|| "install.sh драйвера xone не найден".to_string())?;
+fn install_driver(app: AppHandle) -> Result<String, String> {
+    let script = find_install_script(&app)
+        .ok_or_else(|| "install.sh драйвера xone не найден".to_string())?;
     let dir = script
         .parent()
         .ok_or_else(|| "не удалось определить каталог install.sh".to_string())?
         .to_path_buf();
-    let cmd = format!("cd '{}' && ./install.sh", dir.display().to_string().replace('\'', "'\\''"));
-    let status = Command::new("pkexec")
+
+    // Ресурсы AppImage доступны только для чтения; install.sh и firmware.sh
+    // создают файлы в текущем каталоге, поэтому копируем исходники во временный.
+    let tmp = std::env::temp_dir().join(format!("xpadfourge-driver-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&tmp);
+    copy_dir_all(&dir, &tmp).map_err(|e| format!("не удалось подготовить драйвер: {e}"))?;
+
+    let q = tmp.display().to_string().replace('\'', "'\\''");
+    let cmd = format!(
+        r#"if ! command -v dkms >/dev/null 2>&1 || [ ! -d "/lib/modules/$(uname -r)/build" ] || ! command -v curl >/dev/null 2>&1 || ! command -v bsdtar >/dev/null 2>&1; then
+  if command -v pacman >/dev/null 2>&1; then
+    pacman -S --needed --noconfirm dkms libarchive curl >/dev/null 2>&1 || true
+    if [ ! -d "/lib/modules/$(uname -r)/build" ]; then
+      case "$(uname -r)" in
+        *cachyos*) pacman -S --needed --noconfirm linux-cachyos-headers >/dev/null 2>&1 || true ;;
+      esac
+      pacman -S --needed --noconfirm linux-headers >/dev/null 2>&1 || true
+    fi
+  elif command -v apt-get >/dev/null 2>&1; then
+    apt-get update >/dev/null 2>&1 || true
+    apt-get install -y dkms libarchive-tools curl >/dev/null 2>&1 || true
+    if [ ! -d "/lib/modules/$(uname -r)/build" ]; then
+      apt-get install -y "linux-headers-$(uname -r)" >/dev/null 2>&1 || true
+    fi
+  elif command -v dnf >/dev/null 2>&1; then
+    dnf install -y dkms kernel-devel bsdtar curl >/dev/null 2>&1 || true
+  fi
+fi
+cd '{q}' || exit 10
+if ! XONE_VERSION=0.6.1-battery bash ./install.sh; then
+  echo XPADFOURGE_DRIVER_FAILED
+  cd /; rm -rf '{q}'
+  exit 11
+fi
+if [ -f install/firmware.sh ]; then
+  if bash ./install/firmware.sh --skip-disclaimer; then
+    echo XPADFOURGE_FIRMWARE_OK
+  else
+    echo XPADFOURGE_FIRMWARE_FAILED
+  fi
+else
+  echo XPADFOURGE_FIRMWARE_MISSING
+fi
+echo XPADFOURGE_DONE
+cd /; rm -rf '{q}'
+"#
+    );
+
+    let output = Command::new("pkexec")
         .args(["bash", "-lc", &cmd])
-        .status()
+        .output()
         .map_err(|e| format!("не удалось запустить pkexec: {e}"))?;
-    if status.success() {
-        Ok("Драйвер xone установлен. Рекомендуется перезагрузка.".into())
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let _ = fs::remove_dir_all(&tmp);
+
+    if !output.status.success() || !stdout.contains("XPADFOURGE_DONE") {
+        let detail = [stdout.trim(), stderr.trim()]
+            .into_iter()
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n");
+        return Err(format!(
+            "Установка драйвера не завершена (код {:?}). {}",
+            output.status.code(),
+            detail
+        ));
+    }
+
+    if stdout.contains("XPADFOURGE_FIRMWARE_OK") {
+        Ok("Драйвер xone установлен, прошивка донгла установлена. Рекомендуется перезагрузка.".into())
+    } else if stdout.contains("XPADFOURGE_FIRMWARE_FAILED") {
+        Ok("Драйвер xone установлен, но прошивку донгла установить не удалось (нужны bsdtar/curl и доступ к сети). Рекомендуется перезагрузка.".into())
     } else {
-        Err(format!("Установка не завершена (код {:?})", status.code()))
+        Ok("Драйвер xone установлен. Рекомендуется перезагрузка.".into())
     }
 }
 
