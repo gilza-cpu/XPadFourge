@@ -85,7 +85,7 @@ install_system_deps() {
         libayatana-appindicator patchelf xdo
       )
       if [ "$WITH_DRIVER" -eq 1 ]; then
-        pkgs+=(dkms linux-headers)
+        pkgs+=(dkms linux-headers libarchive)
       fi
       if [ "$WITH_XMORPHEO" -eq 1 ]; then
         pkgs+=(clang bpftool libelf zlib)
@@ -100,7 +100,7 @@ install_system_deps() {
         librsvg2-dev libayatana-appindicator3-dev libxdo-dev \
         libssl-dev patchelf
       if [ "$WITH_DRIVER" -eq 1 ]; then
-        run_root apt-get install -y dkms "linux-headers-$(uname -r)" || \
+        run_root apt-get install -y dkms libarchive-tools "linux-headers-$(uname -r)" || \
           warn "linux-headers-$(uname -r) не найден — установите headers для вашего ядра вручную"
       fi
       if [ "$WITH_XMORPHEO" -eq 1 ]; then
@@ -125,7 +125,7 @@ install_system_deps() {
         libxdo-devel patchelf nodejs npm
       )
       if [ "$WITH_DRIVER" -eq 1 ]; then
-        pkgs+=(dkms kernel-devel)
+        pkgs+=(dkms kernel-devel bsdtar)
       fi
       if [ "$WITH_XMORPHEO" -eq 1 ]; then
         pkgs+=(clang bpftool elfutils-libelf-devel zlib-devel)
@@ -236,8 +236,13 @@ fi
 if [ "$WITH_DRIVER" -eq 1 ]; then
   if [ -x "$ROOT/driver/xone/install.sh" ]; then
     say "Устанавливаю драйвер xone (DKMS)"
-    run_root bash -c "cd '$ROOT/driver/xone' && ./install.sh" || \
+    if run_root bash -c "cd '$ROOT/driver/xone' && ./install.sh"; then
+      say "Скачиваю и устанавливаю прошивку донгла"
+      run_root bash -c "cd '$ROOT/driver/xone' && ./install/firmware.sh --skip-disclaimer" || \
+        warn "Прошивка донгла не установлена — проверьте bsdtar и доступ к сети"
+    else
       warn "Установка xone не удалась — проверьте kernel headers и dkms"
+    fi
   else
     warn "driver/xone/install.sh не найден"
   fi
