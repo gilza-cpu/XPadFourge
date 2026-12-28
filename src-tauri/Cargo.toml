@@ -4,7 +4,6 @@ version = "0.1.0"
 description = "XPadFourge — Xbox controller configuration for Linux"
 authors = ["XPadFourge contributors"]
 repository = "https://github.com/gilza-cpu/XPadFourge"
-homepage = "https://github.com/gilza-cpu/XPadFourge"
 edition = "2021"
 license = "MIT"
 

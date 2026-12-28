@@ -44,6 +44,36 @@
 
 ## Установка
 
+### Быстрая установка из исходников (одна команда)
+
+```bash
+git clone https://github.com/gilza-cpu/XPadFourge.git
+cd XPadFourge
+./install.sh
+```
+
+Скрипт определяет дистрибутив (Arch/pacman, Ubuntu/Debian/apt, Fedora/dnf),
+устанавливает системные библиотеки Tauri, Rust, Node.js 20+ и pnpm, ставит
+`xboxctl` и udev-правила (подсветка Guide и USB-доступ для прошивки), собирает
+AppImage и устанавливает его в `~/.local/bin/XPadFourge.AppImage` с ярлыком в
+меню приложений.
+
+Полезные флаги:
+
+```bash
+./install.sh --no-build       # только системные зависимости
+./install.sh --skip-deps      # не трогать пакеты, только сборка/установка
+./install.sh --no-install     # собрать, но не устанавливать AppImage
+./install.sh --no-xboxctl     # не устанавливать xboxctl
+./install.sh --with-driver    # дополнительно установить драйвер xone (DKMS)
+./install.sh --with-xmorpheo  # дополнительно собрать/установить xmorpheo
+```
+
+> Команды `pnpm install && pnpm tauri build` сами по себе **не устанавливают**
+> Rust, Node.js, системные библиотеки Tauri, `xboxctl`, драйвер `xone` и
+> `xmorpheo` — они предполагают, что окружение уже подготовлено. Для установки
+> зависимостей используйте `./install.sh`.
+
 ### Готовый AppImage
 
 Скачайте последний релиз со страницы
@@ -55,7 +85,7 @@ chmod +x XPadFourge-*.AppImage
 ./XPadFourge-*.AppImage
 ```
 
-### Из исходников
+### Сборка вручную
 
 Нужны:
 
@@ -168,6 +198,7 @@ src-tauri/          Rust-бэкенд Tauri 2
 assets/pads/        PNG-рендеры геймпадов
 models/             3D-модели (CC BY 4.0) и доказательства лицензий
 scripts/            render_pads.py, рендер превью в Blender
+install.sh          установка зависимостей, сборка и локальная установка
 driver/xone/        драйвер xone (GPL-2.0)
 docs/               скриншоты
 LICENSES/           тексты лицензий
